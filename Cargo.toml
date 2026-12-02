@@ -3,6 +3,8 @@ name = "mouse-battery"
 version = "0.1.0"
 edition = "2021"
 description = "Tray app showing battery, DPI and polling rate for the Attack Shark X1 wireless mouse"
+license = "MIT"
+repository = "https://github.com/M4vm/x1-battery"
 
 [dependencies]
 hidapi = { version = "2", default-features = false, features = ["windows-native"] }

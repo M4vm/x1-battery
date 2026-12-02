@@ -42,6 +42,10 @@ The app polls every 30 s. Battery is read from the receiver, which needs no radi
 
 Untested: cable mode (PID `0x5032`). The code sends the same commands directly, but it hasn't been tried with the cable plugged in.
 
+## License
+
+MIT. See [LICENSE](LICENSE).
+
 ## Disclaimer
 
 This is an unofficial project. It is not affiliated with or endorsed by Attack Shark.
