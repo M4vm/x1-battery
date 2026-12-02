@@ -32,7 +32,7 @@ const ID_AUTOSTART: usize = 11;
 const ID_EXIT: usize = 12;
 const POPUP_WIDTH: f32 = 340.0;
 const LOW_BATTERY: u8 = 15;
-const POLL_INTERVAL: Duration = Duration::from_secs(30);
+const POLL_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const RUN_VALUE: &str = "AttackSharkX1Battery";
 
@@ -121,14 +121,13 @@ fn spawn_worker(hwnd: HWND) {
             PostMessageW(hwnd as HWND, WM_SNAPSHOT, 0, 0);
         };
         let mut mouse: Option<Mouse> = None;
-        let mut first = true;
+        let mut next_poll = Instant::now();
         loop {
-            // Poll only the battery every 30 s: it comes from the receiver's own
+            // Poll only the battery every 5 min: it comes from the receiver's own
             // status and doesn't keep the mouse awake. Settings reads use the radio
             // and restart the mouse's sleep timer, so they are never on a timer:
             // only when the flyout opens or on "Refresh".
-            let wait = if first { Duration::ZERO } else { POLL_INTERVAL };
-            first = false;
+            let wait = next_poll.saturating_duration_since(Instant::now());
             let full = match rx.recv_timeout(wait) {
                 Ok(Cmd::Refresh) => true,
                 Ok(Cmd::PopupVisible(true)) => true,
@@ -136,6 +135,7 @@ fn spawn_worker(hwnd: HWND) {
                 Err(RecvTimeoutError::Timeout) => false,
                 Err(RecvTimeoutError::Disconnected) => break,
             };
+            next_poll = Instant::now() + POLL_INTERVAL;
 
             shared.lock().unwrap().busy = full;
             post();
