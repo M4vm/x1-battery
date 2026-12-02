@@ -237,9 +237,17 @@ impl Mouse {
     /// costs a few radio round-trips; otherwise only the receiver's cached
     /// battery status is read.
     pub fn read(&mut self, full: bool) -> Result<Reading, String> {
-        let result = self.read_inner(full);
+        let was_open = self.dev.is_some();
+        let mut result = self.read_inner(full);
         if result.is_err() {
-            self.dev = None; // reopen next time (unplugged, sleep/resume, ...)
+            self.dev = None; // reopen (unplugged, sleep/resume, ...)
+            if was_open {
+                // The old handle went stale, e.g. cable swapped for the receiver.
+                result = self.read_inner(full);
+                if result.is_err() {
+                    self.dev = None;
+                }
+            }
         }
         result
     }
@@ -256,6 +264,8 @@ impl Mouse {
                 Ok(Reading { link, battery, online, details })
             }
             Link::Wired => {
+                // Make sure the cable is still there; a stale handle fails here.
+                self.query_wired(&[CMD_GET_FIRMWARE])?;
                 let details = if full { self.read_details(link).ok() } else { None };
                 Ok(Reading { link, battery: None, online: true, details })
             }

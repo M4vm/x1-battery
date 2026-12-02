@@ -32,6 +32,7 @@ const ID_AUTOSTART: usize = 11;
 const ID_EXIT: usize = 12;
 const POPUP_WIDTH: f32 = 340.0;
 const LOW_BATTERY: u8 = 15;
+const DBT_DEVNODES_CHANGED: usize = 7;
 const POLL_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const RUN_VALUE: &str = "AttackSharkX1Battery";
@@ -52,6 +53,7 @@ pub struct Snapshot {
 enum Cmd {
     Refresh,
     PopupVisible(bool),
+    DevicesChanged,
 }
 
 static SNAPSHOT: OnceLock<Arc<Mutex<Snapshot>>> = OnceLock::new();
@@ -132,6 +134,11 @@ fn spawn_worker(hwnd: HWND) {
                 Ok(Cmd::Refresh) => true,
                 Ok(Cmd::PopupVisible(true)) => true,
                 Ok(Cmd::PopupVisible(false)) => continue,
+                Ok(Cmd::DevicesChanged) => {
+                    // Let the new device settle, then check the battery.
+                    next_poll = Instant::now() + Duration::from_secs(2);
+                    continue;
+                }
                 Err(RecvTimeoutError::Timeout) => false,
                 Err(RecvTimeoutError::Disconnected) => break,
             };
@@ -521,6 +528,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 InvalidateRect(hwnd, null_mut(), FALSE);
             }
             0
+        }
+        // Something was plugged in or out: maybe the cable or the receiver.
+        WM_DEVICECHANGE => {
+            if wp == DBT_DEVNODES_CHANGED {
+                send(Cmd::DevicesChanged);
+            }
+            1
         }
         WM_ACTIVATE => {
             if loword(wp) == WA_INACTIVE as u32 {
