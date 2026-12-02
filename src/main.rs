@@ -121,26 +121,19 @@ fn spawn_worker(hwnd: HWND) {
             PostMessageW(hwnd as HWND, WM_SNAPSHOT, 0, 0);
         };
         let mut mouse: Option<Mouse> = None;
-        let mut popup = false;
-        let mut last_full: Option<Instant> = None;
         let mut first = true;
         loop {
-            // Poll every 30 s. Battery comes from the receiver's own status
-            // (cheap, no radio traffic). Settings need radio round-trips to the
-            // mouse: include them while the flyout is open, otherwise only every
-            // 10 minutes. Opening the flyout or "Refresh" still reads immediately.
+            // Poll only the battery every 30 s: it comes from the receiver's own
+            // status and doesn't keep the mouse awake. Settings reads use the radio
+            // and restart the mouse's sleep timer, so they are never on a timer:
+            // only when the flyout opens or on "Refresh".
             let wait = if first { Duration::ZERO } else { POLL_INTERVAL };
             first = false;
             let full = match rx.recv_timeout(wait) {
                 Ok(Cmd::Refresh) => true,
-                Ok(Cmd::PopupVisible(v)) => {
-                    popup = v;
-                    if !v {
-                        continue;
-                    }
-                    true
-                }
-                Err(RecvTimeoutError::Timeout) => popup || last_full.map_or(true, |t| t.elapsed() > Duration::from_secs(600)),
+                Ok(Cmd::PopupVisible(true)) => true,
+                Ok(Cmd::PopupVisible(false)) => continue,
+                Err(RecvTimeoutError::Timeout) => false,
                 Err(RecvTimeoutError::Disconnected) => break,
             };
 
@@ -161,9 +154,6 @@ fn spawn_worker(hwnd: HWND) {
                 }
             }
             let result = mouse.as_mut().unwrap().read(full);
-            if full {
-                last_full = Some(Instant::now());
-            }
             let mut s = shared.lock().unwrap();
             s.busy = false;
             match result {

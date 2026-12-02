@@ -38,7 +38,7 @@ There is no public documentation for this protocol. It was worked out from the o
   - `D3`: settings (profile, debounce, sleep timer, lift-off, angle snapping)
   - `D4 <profile>`: DPI stages and the active stage
 
-The app polls every 30 s. Battery is read from the receiver, which needs no radio traffic and doesn't wake the mouse. DPI and the other settings are included in that 30 s poll while the flyout is open (otherwise every 10 minutes). Opening the flyout or clicking Refresh always reads immediately.
+The app checks the battery every 30 s. That comes from the receiver's own status and doesn't keep the mouse awake. DPI and the other settings are read only when you open the flyout or click Refresh, because each of those reads restarts the mouse's sleep timer. A DPI change made while the flyout is open shows up after the next Refresh.
 
 Untested: cable mode (PID `0x5032`). The code sends the same commands directly, but it hasn't been tried with the cable plugged in.
 
