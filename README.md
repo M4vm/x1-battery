@@ -40,7 +40,7 @@ There is no public documentation for this protocol. It was worked out from the o
 
 The tray icon refreshes by itself every 5 minutes by checking the battery. That comes from the receiver's own status and doesn't keep the mouse awake. DPI and the other settings are read only when you open the flyout or click Refresh, because each of those reads restarts the mouse's sleep timer. A DPI change made while the flyout is open shows up after the next Refresh.
 
-Untested: cable mode (PID `0x5032`). The code sends the same commands directly, but it hasn't been tried with the cable plugged in.
+Cable mode (PID `0x5032`): the same mouse commands are answered directly, without the relay steps. No way to read the battery level over the cable was found: `83` (named as a battery query in the official driver) and `F7` return no data. While plugged in, the app shows the last level seen over 2.4 GHz, or no level if it was started with the cable in.
 
 ## License
 

@@ -231,13 +231,15 @@ impl<'a> Painter<'a> {
         self.round(RECT { left: bar_l, top: bar_t, right, bottom: bar_t + bar_h }, bar_h / 2, t.track);
         if let Some(l) = level {
             let fill_w = ((right - bar_l) as f32 * l as f32 / 100.0).round() as i32;
-            let color = if reading.map_or(true, |r| r.online) { battery_color(t, l) } else { t.muted };
+            let color = if reading.map_or(true, |r| r.online && r.battery.is_some()) { battery_color(t, l) } else { t.muted };
             if fill_w > 0 {
                 self.round(RECT { left: bar_l, top: bar_t, right: bar_l + fill_w.max(bar_h), bottom: bar_t + bar_h }, bar_h / 2, color);
             }
         }
         let caption = match reading {
-            Some(r) if r.link == Link::Wired => "Charging over USB".to_string(),
+            // The mouse doesn't report its level over the cable.
+            Some(r) if r.link == Link::Wired && level.is_some() => "On USB · level before plugging in".to_string(),
+            Some(r) if r.link == Link::Wired => "Level not available over USB".to_string(),
             Some(r) if r.online => "Battery".to_string(),
             Some(_) if level.is_some() => "Last known level · move the mouse to wake it".to_string(),
             Some(_) => "Move the mouse to wake it".to_string(),
