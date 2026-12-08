@@ -2,14 +2,15 @@
 name = "mouse-battery"
 version = "0.1.0"
 edition = "2021"
-description = "Tray app showing battery, DPI and polling rate for the Attack Shark X1 wireless mouse"
+rust-version = "1.89"
+description = "Tray app showing battery, DPI and polling rate for the Attack Shark X1 wireless mouse (Windows and Linux)"
 license = "MIT"
 repository = "https://github.com/M4vm/x1-battery"
 
-[dependencies]
+[target.'cfg(windows)'.dependencies]
 hidapi = { version = "2", default-features = false, features = ["windows-native"] }
 
-[dependencies.windows-sys]
+[target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.59"
 features = [
     "Win32_Foundation",
@@ -25,6 +26,15 @@ features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# hidraw backend in pure Rust: no libudev or C compiler needed.
+hidapi = { version = "2.6", default-features = false, features = ["linux-native-basic-udev"] }
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
+# <4.19: same zbus major as ksni, so only one copy is built.
+notify-rust = { version = ">=4.12, <4.19", default-features = false, features = ["z"] }
+ab_glyph = "0.2.22"
+libc = "0.2"
 
 [profile.release]
 opt-level = "s"

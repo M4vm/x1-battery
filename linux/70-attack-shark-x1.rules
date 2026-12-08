@@ -1,0 +1,5 @@
+# Attack Shark X1: let the user at the seat open the receiver (5031) and the
+# USB-cable connection (5032) through hidraw, without root.
+# Must sort before 73-seat-late.rules, which applies the uaccess tag.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="5031", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="5032", TAG+="uaccess"

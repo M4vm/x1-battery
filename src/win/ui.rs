@@ -1,7 +1,7 @@
 //! GDI drawing for the flyout and the tray icon.
 
+use crate::app::{fmt_firmware, fmt_lift_off, fmt_secs, Snapshot};
 use crate::device::{Details, Link};
-use crate::Snapshot;
 use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
@@ -293,15 +293,11 @@ impl<'a> Painter<'a> {
         row(
             &mut y,
             "Lift-off distance",
-            det.map_or_else(dash, |d| match d.lift_off {
-                0 => "Low".into(),
-                1 => "High".into(),
-                v => format!("Level {v}"),
-            }),
+            det.map_or_else(dash, |d| fmt_lift_off(d.lift_off)),
         );
         row(&mut y, "Angle snapping", det.map_or_else(dash, |d| if d.angle_snap { "On".into() } else { "Off".into() }));
         row(&mut y, "Sleep after", det.map_or_else(dash, |d| fmt_secs(d.sleep_s)));
-        row(&mut y, "Firmware", det.map_or_else(dash, |d| format!("{:x}.{:02x}", d.firmware >> 8, d.firmware & 0xFF)));
+        row(&mut y, "Firmware", det.map_or_else(dash, |d| fmt_firmware(d.firmware)));
 
         y += self.px(8.0);
         self.fill(RECT { left, top: y, right, bottom: y + 1.max(self.px(1.0)) }, t.line);
@@ -310,7 +306,7 @@ impl<'a> Painter<'a> {
         // ---- footer
         let fh = self.px(32.0);
         let updated = match &snap.updated {
-            Some(st) => format!("Updated {:02}:{:02}:{:02}", st.wHour, st.wMinute, st.wSecond),
+            Some(c) => format!("Updated {:02}:{:02}:{:02}", c.hour, c.minute, c.second),
             None => String::new(),
         };
         self.text(&updated, RECT { left, top: y, right, bottom: y + fh }, f.small, t.muted, DT_LEFT);
@@ -331,15 +327,6 @@ impl<'a> Painter<'a> {
 impl Drop for Painter<'_> {
     fn drop(&mut self) {
         unsafe { DeleteDC(self.measure_dc) };
-    }
-}
-
-fn fmt_secs(s: u16) -> String {
-    match s {
-        0 => "Never".into(),
-        1..=59 => format!("{s} s"),
-        _ if s % 60 == 0 => format!("{} min", s / 60),
-        _ => format!("{} min {} s", s / 60, s % 60),
     }
 }
 

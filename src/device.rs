@@ -16,6 +16,10 @@
 //! SET cmd -> poll F7 until `ready` == 1 -> SET FC -> GET (reply starts with cmd).
 //!
 //! Over the USB cable (PID 0x5032) the same mouse commands are answered directly.
+//!
+//! On Linux the same reports go through /dev/hidraw*. The kernel drops the
+//! report-ID byte 0 on the way out and puts it back on the way in, so buffers
+//! look exactly as they do on Windows.
 
 use hidapi::{HidApi, HidDevice};
 use std::thread::sleep;
@@ -26,6 +30,7 @@ pub const PID_RECEIVER: u16 = 0x5031;
 pub const PID_WIRED: u16 = 0x5032;
 const VENDOR_PAGE: u16 = 0xFFFF;
 const VENDOR_USAGE: u16 = 0x0002;
+const VENDOR_INTERFACE: i32 = 2;
 
 const CMD_GET_FIRMWARE: u8 = 0x80;
 const CMD_GET_REPORT_RATE: u8 = 0x84;
@@ -90,6 +95,14 @@ fn rate_from_code(code: u8) -> Option<u32> {
     }
 }
 
+fn open_error(e: hidapi::HidError) -> String {
+    let msg = e.to_string();
+    if cfg!(target_os = "linux") && (msg.contains("Permission denied") || msg.contains("EACCES")) {
+        return "no permission to open the receiver: install the udev rule (see README)".into();
+    }
+    format!("open failed: {msg}")
+}
+
 fn u16le(b: &[u8], i: usize) -> u16 {
     b[i] as u16 | (b[i + 1] as u16) << 8
 }
@@ -107,14 +120,15 @@ impl Mouse {
         self.api.refresh_devices().map_err(|e| e.to_string())?;
         // Prefer the receiver; fall back to the cable connection.
         for (pid, link) in [(PID_RECEIVER, Link::Receiver), (PID_WIRED, Link::Wired)] {
-            let found = self.api.device_list().find(|d| {
-                d.vendor_id() == VID
-                    && d.product_id() == pid
-                    && d.usage_page() == VENDOR_PAGE
-                    && d.usage() == VENDOR_USAGE
-            });
+            let candidates: Vec<_> = self.api.device_list().filter(|d| d.vendor_id() == VID && d.product_id() == pid).collect();
+            // Match the vendor collection by usage. Fall back to the interface
+            // number when the backend can't report usages.
+            let found = candidates
+                .iter()
+                .find(|d| d.usage_page() == VENDOR_PAGE && d.usage() == VENDOR_USAGE)
+                .or_else(|| candidates.iter().find(|d| d.usage_page() == 0 && d.interface_number() == VENDOR_INTERFACE));
             if let Some(info) = found {
-                let dev = info.open_device(&self.api).map_err(|e| format!("open failed: {e}"))?;
+                let dev = info.open_device(&self.api).map_err(open_error)?;
                 self.dev = Some((dev, link));
                 self.primed = false;
                 return Ok(link);

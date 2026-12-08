@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Attack Shark X1 Battery
+Comment=Battery level of the Attack Shark X1 mouse in the system tray
+Exec=mouse-battery
+Icon=input-mouse
+Terminal=false
+Categories=Utility;Settings;HardwareSettings;
+Keywords=mouse;battery;dpi;
